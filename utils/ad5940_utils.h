@@ -5,15 +5,16 @@ extern "C"
 {
 #endif
 
-#include "ad5940_utils_struct.h"
-#include "ad5940_utils_adc.h"
-#include "ad5940_utils_afe.h"
-#include "ad5940_utils_fifo.h"
-#include "ad5940_utils_gpio.h"
-#include "ad5940_utils_hsdac.h"
-#include "ad5940_utils_lpdac.h"
-#include "ad5940_utils_power.h"
-#include "ad5940_utils_sequence_generator.h"
+#include "ad5940_adc.h"
+#include "ad5940_afe.h"
+#include "ad5940_clk.h"
+#include "ad5940_fifo.h"
+#include "ad5940_gpio.h"
+#include "ad5940_hsdac.h"
+#include "ad5940_lpdac.h"
+#include "ad5940_seq.h"
+#include "ad5940_volt.h"
+#include "ad5940_wg.h"
 
 #ifdef __cplusplus
 }
