@@ -21,7 +21,7 @@ extern "C"
 typedef struct
 {
     const AD5940_ELECTROCHEMICAL_EIS_PARAMETERS *parameters;                        /**< CA parameter settings */
-    const AD5940_ELECTROCHEMICAL_RUN_CONFIG *run;                                   /**< Execution and timing configuration */
+    const AD5940_ELECTROCHEMICAL_RUN_CONFIG *run_cfg;                                   /**< Execution and timing configuration */
     const AD5940_ELECTROCHEMICAL_HSDAC_TO_HSTIA_CONFIG *hsdac_to_hstia;     /**< Configuration for HSDAC via MMR to HSTIA path */
 }
 AD5940_ELECTROCHEMICAL_EIS_CONFIG;

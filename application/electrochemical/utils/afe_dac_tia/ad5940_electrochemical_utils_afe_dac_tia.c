@@ -66,7 +66,8 @@ static void _get_AFERefCfg_Type(
     // LP reference control - turn off them to save power
     type->LpRefBoostEn = bFALSE;
 
-    // @see page 34 of the datasheet, With bias voltage
+    // Refer to page 34 of the datasheet. See also the routing diagrams in Figure 22 (page 39) and Figure 37 (page 87).
+    // This output is used to drive the LPDAC, or to generate a bias voltage via the LPDAC when using the HSDAC.
     if(LPDAC_enable == bTRUE)
     {
         type->LpBandgapEn = bTRUE;
@@ -90,7 +91,8 @@ typedef enum
 _TIA_SELECTION;
 
 static AD5940Err _get_LPDACCfg_Type(
-    LPDACCfg_Type *const lpdac_cfg, 
+    LPDACCfg_Type *const lpdac_cfg,
+    const AD5940_ELECTROCHEMICAL_LPDACfg_Type *const elec_lpdac_cfg,
     const _TIA_SELECTION tia_selection,
     const float e_start
 )
@@ -130,6 +132,8 @@ static AD5940Err _get_LPDACCfg_Type(
 
     error = AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
         e_start,
+        elec_lpdac_cfg->potential_cal_factor,
+        elec_lpdac_cfg->potential_cal_bias,
         &(lpdac_cfg->DacData6Bit),
         &(lpdac_cfg->DacData12Bit)
     );
@@ -140,6 +144,7 @@ static AD5940Err _get_LPDACCfg_Type(
 
 AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
     const AD5940_ELECTROCHEMICAL_AFERefCfg_Type *const afe_ref_cfg,
+    const AD5940_ELECTROCHEMICAL_LPDACfg_Type *const lpdac_cfg,
     const float e_start
 )
 {
@@ -158,6 +163,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
 
     error = _get_LPDACCfg_Type(
         &(lp_loop_cfg.LpDacCfg),
+        lpdac_cfg,
         _TIA_SELECTION_LPTIA,
         e_start
     );
@@ -191,6 +197,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
 
 AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_hstia(
     const AD5940_ELECTROCHEMICAL_AFERefCfg_Type *const afe_ref_cfg,
+    const AD5940_ELECTROCHEMICAL_LPDACfg_Type *const lpdac_cfg,
     const float e_start
 )
 {
@@ -209,6 +216,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_hstia(
 
     error = _get_LPDACCfg_Type(
         &(lp_loop_cfg.LpDacCfg),
+        lpdac_cfg,
         _TIA_SELECTION_HSTIA,
         e_start
     );

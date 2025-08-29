@@ -7,6 +7,12 @@ extern "C"
 
 #include "ad5940.h"
 
+typedef enum {
+    AD5940_MAIN_INIT_RESET_OPTION_NONE,
+    AD5940_MAIN_INIT_RESET_OPTION_HARDWARE_RESET,
+    AD5940_MAIN_INIT_RESET_OPTION_SOFTWARE_RESET,
+} AD5940_MAIN_INIT_RESET_OPTION;
+
 /**
  * @brief
  * Initializes the AD5940 device and sets up necessary configurations.
@@ -23,10 +29,7 @@ extern "C"
  * 
  * @param sequence_generator_buffer Pointer to the buffer used for sequence generation.
  * @param sequence_generator_buffer_length Length of the sequence generator buffer (in words).
- * @param reset_option Specifies how the AD5940 should be reset:
- *                     - 0: Do not reset
- *                     - 1: Perform a hardware reset
- *                     - 2: Perform a software reset
+ * @param reset_option Specifies how the AD5940 should be reset.
  * 
  * @attention
  * @ref AD5940_set_sequence_generator_buffer() in the 
@@ -39,7 +42,7 @@ extern "C"
 AD5940Err AD5940_MAIN_init(
     uint32_t *const sequence_generator_buffer,
     const uint16_t sequence_generator_buffer_length,
-    const uint8_t reset_option
+    const AD5940_MAIN_INIT_RESET_OPTION reset_option
 );
 
 /**

@@ -27,7 +27,9 @@
  *       Additionally, the provided pointers must be valid to prevent undefined behavior.
  */
 AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
-    const float potential, 
+    const float potential,
+    const float potential_cal_factor,
+    const float potential_cal_bias,
     uint16_t *const lpdac_dat_6_bits,
     uint16_t *const lpdac_dat_12_bits
 );
@@ -51,12 +53,14 @@ AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
  *       Additionally, the provided pointers must be valid to prevent undefined behavior.
  */
 AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_bits_by_potential(
-    const float potential, 
+    const float potential,
+    const float potential_cal_factor,
+    const float potential_cal_bias,
     uint32_t *const lpdac_dat_bits
 );
 
 AD5940Err AD5940_ELECTROCHEMICAL_calculate_hsdac_dat_bits_by_potential(
-    const float potential, 
+    const float potential,
     const uint32_t EXCTBUFGAIN, 
     const uint32_t HSDACGAIN, 
     uint32_t *const hsdac_dat_bits

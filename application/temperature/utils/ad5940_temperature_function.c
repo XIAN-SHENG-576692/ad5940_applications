@@ -5,10 +5,11 @@
 
 static void _get_SEQCfg_Type(
     SEQCfg_Type *const type, 
+    const uint32_t SeqMemSize,
     BoolFlag enable
 )
 {
-    type->SeqMemSize = SEQMEMSIZE_2KB;  /* 2kB SRAM is used for sequencer, others for data FIFO */
+    type->SeqMemSize = SeqMemSize;
     type->SeqBreakEn = bFALSE;
     type->SeqIgnoreEn = bFALSE;
     type->SeqCntCRCClr = bTRUE;
@@ -19,12 +20,13 @@ static void _get_SEQCfg_Type(
 
 static void _get_FIFOCfg_Type(
     FIFOCfg_Type *const type, 
+    const uint32_t FIFOSize,
     BoolFlag enable
 )
 {
     type->FIFOEn = enable;
     type->FIFOMode = FIFOMODE_FIFO;
-    type->FIFOSize = FIFOSIZE_4KB;
+    type->FIFOSize = FIFOSize;
     return;
 }
 
@@ -70,8 +72,9 @@ static void _ad5940_analog_config(
     return;
 }
 
+#define TEMPERATURE_SEQID SEQID_0  // use SEQ0 to run this sequence
 static SEQInfo_Type _temperature_seq_info = {
-    .SeqId = SEQID_0,       // use SEQ0 to run this sequence
+    .SeqId = TEMPERATURE_SEQID,       // use SEQ0 to run this sequence
     .WriteSRAM = bTRUE,     // we need to write this sequence to AD5940 SRAM.
 };
 
@@ -122,6 +125,8 @@ static AD5940Err _write_temperature_sequence_commands(
 }
 
 static AD5940Err _write_sequence_commands(
+    const uint32_t FIFOSize,
+    const uint32_t SeqMemSize,
     const AD5940_TEMPERATURE_ANALOG_CONFIG *const config,
     const AD5940_ClockConfig *const clock_cfg
 )
@@ -135,11 +140,11 @@ static AD5940Err _write_sequence_commands(
     FIFOCfg_Type fifo_cfg;
     
     /* Configure sequencer and stop it */
-    _get_SEQCfg_Type(&seq_cfg, bFALSE);
+    _get_SEQCfg_Type(&seq_cfg, SeqMemSize, bFALSE);
     AD5940_SEQCfg(&seq_cfg);
 
     /* Reconfigure FIFO */
-    _get_FIFOCfg_Type(&fifo_cfg, bFALSE);
+    _get_FIFOCfg_Type(&fifo_cfg, FIFOSize, bFALSE);
     AD5940_FIFOCfg(&fifo_cfg);
 
     AD5940_clear_GPIO_and_INT_flag();
@@ -177,9 +182,9 @@ static AD5940Err _start_wakeup_timer_sequence(
     WUPTCfg_Type wupt_cfg;
     wupt_cfg.WuptEn = bTRUE;
     wupt_cfg.WuptEndSeq = WUPTENDSEQ_A;
-    wupt_cfg.WuptOrder[0] = _temperature_seq_info.SeqId;
-    wupt_cfg.SeqxSleepTime[_temperature_seq_info.SeqId] = 1; /* The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock_cfg. */
-    wupt_cfg.SeqxWakeupTime[_temperature_seq_info.SeqId] = (uint32_t)(LFOSC_frequency * sampling_interval) - 1;
+    wupt_cfg.WuptOrder[0] = TEMPERATURE_SEQID;
+    wupt_cfg.SeqxSleepTime[TEMPERATURE_SEQID] = (uint32_t)(LFOSC_frequency * sampling_interval) - 1;
+    wupt_cfg.SeqxWakeupTime[TEMPERATURE_SEQID] = 1;   // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock_cfg.
     AD5940_WUPTCfg(&wupt_cfg);
 
     return AD5940ERR_OK;
@@ -203,6 +208,8 @@ AD5940Err AD5940_TEMPERATURE_start(
         config->run_cfg->clock_cfg
     );
     _write_sequence_commands(
+        config->run_cfg->FIFOSize,
+        config->run_cfg->SeqMemSize,
         config->analog_cfg,
         config->run_cfg->clock_cfg
     );

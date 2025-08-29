@@ -35,7 +35,7 @@ static void _get_LPAmpCfg_Type_with_LPTIA(
         type->LpTiaSW = 0
             | LPTIASW(2)
             | LPTIASW(4)
-            | LPTIASW(5)
+            // | LPTIASW(5)
             // | LPTIASW(12)
             // | LPTIASW(13)
         ;
@@ -56,6 +56,7 @@ static void _get_LPAmpCfg_Type_with_HSTIA(
     type->LpAmpPwrMod = lpdac_cfg->LpAmpPwrMod;
     type->LpPaPwrEn = bTRUE;
     type->LpTiaPwrEn = bFALSE;
+    type->LpTiaRload = LPTIARLOAD_SHORT;
     type->LpTiaSW = 0
         | LPTIASW(2)
         | LPTIASW(4)
@@ -207,6 +208,9 @@ AD5940Err AD5940_ELECTROCHEMICAL_config_lpdac_hstia_adc(
         bTRUE
     );
     memcpy(&sw_matrix_cfg, electrode_routing, sizeof(SWMatrixCfg_Type));
+    sw_matrix_cfg.Dswitch = 0;
+    sw_matrix_cfg.Nswitch = 0;
+    sw_matrix_cfg.Pswitch = 0;
     _get_DSPCfg_Type(
         &dsp_cfg_type, 
         _TIA_SELECTION_HSTIA,

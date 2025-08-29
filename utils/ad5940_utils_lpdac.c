@@ -10,7 +10,7 @@
 #define DAC6BITVOLT_1LSB    (64.0 * DAC12BITVOLT_1LSB)    // V
 
 AD5940Err AD5940_convert_voltage_to_lpdac_dat_6_bits(
-    const float voltage, 
+    const float voltage,
     AD5940_LPDAC_ROUND handler,
     uint16_t *const lpdac_dat_6_bits
 )

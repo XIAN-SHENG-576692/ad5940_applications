@@ -19,6 +19,7 @@ extern "C"
  */
 AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
     const AD5940_ELECTROCHEMICAL_AFERefCfg_Type *const afe_ref_cfg,
+    const AD5940_ELECTROCHEMICAL_LPDACfg_Type *const lpdac_cfg,
     const float e_start
 );
 
@@ -32,6 +33,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
  */
 AD5940Err AD5940_ELECTROCHEMICAL_config_afe_lpdac_hstia(
     const AD5940_ELECTROCHEMICAL_AFERefCfg_Type *const afe_ref_cfg,
+    const AD5940_ELECTROCHEMICAL_LPDACfg_Type *const lpdac_cfg,
     const float e_start
 );
 

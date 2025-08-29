@@ -4,7 +4,7 @@
 AD5940Err AD5940_MAIN_init(
     uint32_t *const sequencer_generator_buffer, 
     const uint16_t sequencer_generator_buffer_length,
-    const uint8_t reset_option
+    const AD5940_MAIN_INIT_RESET_OPTION reset_option
 )
 {
     AD5940Err error = AD5940ERR_OK;
@@ -18,12 +18,16 @@ AD5940Err AD5940_MAIN_init(
     // Reset
     switch (reset_option)
     {
-    case 1:
+    case AD5940_MAIN_INIT_RESET_OPTION_NONE:
+        break;
+    case AD5940_MAIN_INIT_RESET_OPTION_HARDWARE_RESET:
         AD5940_HWReset();
         break;
-    case 2:
+    case AD5940_MAIN_INIT_RESET_OPTION_SOFTWARE_RESET:
         AD5940_SoftRst();
         break;
+    default:
+        return AD5940ERR_PARA;
     }
 
     /* Platform configuration */

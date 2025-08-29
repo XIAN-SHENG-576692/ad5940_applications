@@ -20,6 +20,8 @@ typedef struct
     uint32_t DataType;                      /**< Data type configuration. @ref DATATYPE_Const. */
     uint32_t FifoSrc;                       /**< FIFO source configuration. @ref FIFOSRC_Const*/
     uint16_t FifoThresh;                    /**< FIFO threshold value. Interrupt is triggered when this threshold is reached. */
+    uint16_t FIFOSize;                      /**< Refer to the datasheet P.91 "Command Memory" and @ref FIFOCfg_Type */
+    uint16_t SeqMemSize;                    /**< Refer to the datasheet P.91 "Command Memory" and @ref SEQCfg_Type */
 }
 AD5940_ELECTROCHEMICAL_RUN_CONFIG;
 

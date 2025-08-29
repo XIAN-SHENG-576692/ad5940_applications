@@ -6,24 +6,17 @@
 #include "ad5940_electrochemical_utils.h"
 
 static SEQInfo_Type _ADC_seq_info = {
-    .SeqId = SEQID_0,
+    .SeqId = ADC_SEQID,
     .WriteSRAM = bTRUE,
 };
 
-void AD5940_ELECTROCHEMICAL_UTILITY_get_ADC_seq_info(
-    SEQInfo_Type **ADC_seq_info
-)
-{
-    *ADC_seq_info = &_ADC_seq_info;
-    return;
-}
-
 static void _get_SEQCfg_Type(
-    SEQCfg_Type *const type, 
+    SEQCfg_Type *const type,
+    const uint32_t SeqMemSize,
     BoolFlag enable
 )
 {
-    type->SeqMemSize = SEQMEMSIZE_2KB;  /* 2kB SRAM is used for sequencer, others for data FIFO */
+    type->SeqMemSize = SeqMemSize;
     type->SeqBreakEn = bFALSE;
     type->SeqIgnoreEn = bTRUE;
     type->SeqCntCRCClr = bTRUE;
@@ -34,12 +27,13 @@ static void _get_SEQCfg_Type(
 
 static void _get_FIFOCfg_Type(
     FIFOCfg_Type *const type, 
+    const uint32_t FIFOSize,
     BoolFlag enable
 )
 {
     type->FIFOEn = enable;
     type->FIFOMode = FIFOMODE_FIFO;
-    type->FIFOSize = FIFOSIZE_4KB;
+    type->FIFOSize = FIFOSize;
     return;
 }
 
@@ -72,8 +66,8 @@ static void _get_ClksCalInfo_Type(
 * @return return error code.
 */
 static AD5940Err _write_ADC_sequence_commands(
-	const uint32_t start_address, 
-    uint32_t *const sequence_length,
+	const uint32_t SeqRamAddr, 
+    uint32_t *const SeqLen,
     const AD5940_ClockConfig *const clock_cfg,
     const DFTCfg_Type *const dft,
     const uint32_t ADCAvgNum,
@@ -87,7 +81,6 @@ static AD5940Err _write_ADC_sequence_commands(
 	AD5940Err error = AD5940ERR_OK;
 
 	const uint32_t *pSeqCmd;
-	uint32_t SeqLen;
 
 	uint32_t WaitClks;
     ClksCalInfo_Type clks_cal;
@@ -114,21 +107,23 @@ static AD5940Err _write_ADC_sequence_commands(
 	AD5940_AFECtrlS(AFECTRL_ADCPWR | AFECTRL_ADCCNV | AFECTRL_SINC2NOTCH, bFALSE);  /* Stop ADC */
 	// AD5940_EnterSleepS();/* Goto hibernate */
 	/* Sequence end. */
-	error = AD5940_SEQGenFetchSeq(&pSeqCmd, &SeqLen);
+	error = AD5940_SEQGenFetchSeq(&pSeqCmd, SeqLen);
 	AD5940_SEQGenCtrl(bFALSE); /* Stop sequencer generator */
 
     if(error != AD5940ERR_OK) return error;
 
-    *sequence_length = SeqLen;
-    _ADC_seq_info.SeqRamAddr = start_address;
+    _ADC_seq_info.SeqRamAddr = SeqRamAddr;
     _ADC_seq_info.pSeqCmd = pSeqCmd;
-    _ADC_seq_info.SeqLen = SeqLen;
+    _ADC_seq_info.SeqLen = *SeqLen;
     AD5940_SEQInfoCfg(&_ADC_seq_info);
 
 	return AD5940ERR_OK;
 }
 
-static void _start()
+static void _start(
+    const uint32_t FIFOSize,
+    const uint32_t SeqMemSize
+)
 {
     /* Wakeup AFE by read register, read 10 times at most */
     if(AD5940_WakeUp(10) > 10) return AD5940ERR_WAKEUP;  /* Wakeup Failed */
@@ -137,11 +132,11 @@ static void _start()
     FIFOCfg_Type fifo_cfg;
     
     /* Configure sequencer and stop it */
-    _get_SEQCfg_Type(&seq_cfg, bFALSE);
+    _get_SEQCfg_Type(&seq_cfg, SeqMemSize, bFALSE);
     AD5940_SEQCfg(&seq_cfg);
 
     /* Reconfigure FIFO */
-    _get_FIFOCfg_Type(&fifo_cfg, bFALSE);
+    _get_FIFOCfg_Type(&fifo_cfg, FIFOSize, bFALSE);
     AD5940_FIFOCfg(&fifo_cfg);
     
     /**
@@ -152,6 +147,9 @@ static void _start()
 }
 
 AD5940Err AD5940_ELECTROCHEMICAL_write_sequence_commands_config(
+    const uint32_t sequence_address,
+    const uint32_t FIFOSize,
+    const uint32_t SeqMemSize,
     const AD5940_ClockConfig *const clock_cfg,
     const DFTCfg_Type *const dft,
     const uint32_t ADCAvgNum,
@@ -160,19 +158,16 @@ AD5940Err AD5940_ELECTROCHEMICAL_write_sequence_commands_config(
     const BoolFlag BpNotch,
     const uint32_t DataCount,
     const uint32_t DataType,
-    uint32_t *const sequence_address
+    uint32_t *const sequence_commands_length
 )
 {
     AD5940Err error = AD5940ERR_OK;
 
-    _start();
-
-    *sequence_address = 0x00;
-    uint32_t sequence_commands_length = 0;
+    _start(FIFOSize, SeqMemSize);
 
     error = _write_ADC_sequence_commands(
-        *sequence_address,
-        &sequence_commands_length,
+        sequence_address,
+        sequence_commands_length,
         clock_cfg,
         dft,
         ADCAvgNum,
@@ -183,7 +178,6 @@ AD5940Err AD5940_ELECTROCHEMICAL_write_sequence_commands_config(
         DataType
     );
     if(error != AD5940ERR_OK) return AD5940ERR_PARA;
-    *sequence_address += sequence_commands_length;
 
     return AD5940ERR_OK;
 }

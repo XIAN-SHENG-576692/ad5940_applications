@@ -26,7 +26,7 @@ extern "C"
 typedef struct 
 {
     const AD5940_ELECTROCHEMICAL_DPV_PARAMETERS *parameters;                        /**< DPV parameter settings */
-    const AD5940_ELECTROCHEMICAL_RUN_CONFIG *run;                                   /**< Execution and timing configuration */
+    const AD5940_ELECTROCHEMICAL_RUN_CONFIG *run_cfg;                                   /**< Execution and timing configuration */
     uint8_t path_type;                                                              /**< Choose which type of path to use */
     union {
         const AD5940_ELECTROCHEMICAL_LPDAC_TO_LPTIA_CONFIG *lpdac_to_lptia;         /**< Configuration for LPDAC to LPTIA path */

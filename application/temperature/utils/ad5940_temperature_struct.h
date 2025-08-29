@@ -38,6 +38,8 @@ typedef struct
     float LFOSC_frequency;                  /**< Low-frequency oscillator frequency, used for internal timing.
                                                  Obtainable via @ref AD5940_LFOSCMeasure in library/ad5940.h.*/
     uint16_t FIFO_thresh;                   /**< FIFO threshold value. Interrupt is triggered when this threshold is reached. */
+    uint16_t FIFOSize;                      /**< Refer to the datasheet P.91 "Command Memory" and @ref FIFOCfg_Type */
+    uint16_t SeqMemSize;                    /**< Refer to the datasheet P.91 "Command Memory" and @ref SEQCfg_Type */
 }
 AD5940_TEMPERATURE_RUN_CONFIG;
 

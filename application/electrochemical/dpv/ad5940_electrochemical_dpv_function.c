@@ -73,7 +73,9 @@ static inline float _get_voltage_at_index(
 static AD5940Err _write_DAC_sequence_commands(
 	const uint32_t start_address, 
     uint32_t *const sequence_length,
-    const AD5940_ELECTROCHEMICAL_DPV_PARAMETERS *const parameters
+    const AD5940_ELECTROCHEMICAL_DPV_PARAMETERS *const parameters,
+    const float potential_cal_factor,
+    const float potential_cal_bias
 )
 {
     AD5940Err error = AD5940ERR_OK;
@@ -89,7 +91,7 @@ static AD5940Err _write_DAC_sequence_commands(
 	uint32_t current_address = start_address;
 
     uint32_t lpdac_dat_bit;
-	BoolFlag next_is_step = bFALSE;
+	BoolFlag now_is_step = bTRUE;
 
     float e_current;
 
@@ -114,19 +116,21 @@ static AD5940Err _write_DAC_sequence_commands(
         );
         error = AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_bits_by_potential(
             e_current,
+            potential_cal_factor,
+            potential_cal_bias,
             &lpdac_dat_bit
         );
         if(error != AD5940ERR_OK) return error;
 		SeqCmdBuff[0] = SEQ_WR(REG_AFE_LPDACDAT0, lpdac_dat_bit);
 		SeqCmdBuff[1] = SEQ_WAIT(10); /* !!!NOTE LPDAC need 10 clocks to update data. Before send AFE to sleep state, wait 10 extra clocks */
         AD5940_get_change_sequence_info_command(
-            (next_is_step) ? DAC_STEP_SEQID : DAC_PULSE_SEQID,
+            (now_is_step) ? DAC_PULSE_SEQID : DAC_STEP_SEQID,
             (i == (step_number - 1)) ? start_address : (current_address + SEQLEN_ONESTEP),
             SEQLEN_ONESTEP,
             SeqCmdBuff + 2
         );
 		AD5940_SEQCmdWrite(current_address, SeqCmdBuff, SEQLEN_ONESTEP);
-        next_is_step = (next_is_step == bTRUE) ? bFALSE : bTRUE;
+        now_is_step = (now_is_step == bTRUE) ? bFALSE : bTRUE;
         current_address += SEQLEN_ONESTEP;
 	}
     *sequence_length = current_address - start_address;
@@ -148,6 +152,10 @@ static AD5940Err _write_DAC_sequence_commands(
 
 static AD5940Err _write_sequence_commands(
     const AD5940_ELECTROCHEMICAL_DPV_PARAMETERS *const parameters,
+    const float potential_cal_factor,
+    const float potential_cal_bias,
+    const uint32_t FIFOSize,
+    const uint32_t SeqMemSize,
     const AD5940_ClockConfig *const clock_cfg,
     const DFTCfg_Type *const dft,
     const uint32_t ADCAvgNum,
@@ -163,6 +171,9 @@ static AD5940Err _write_sequence_commands(
     uint32_t sequence_commands_length = 0;
 
     error = AD5940_ELECTROCHEMICAL_write_sequence_commands_config(
+        sequence_address,
+        FIFOSize,
+        SeqMemSize,
         clock_cfg,
         dft,
         ADCAvgNum,
@@ -171,14 +182,17 @@ static AD5940Err _write_sequence_commands(
         BpNotch,
         1,
         DataType,
-        &sequence_address
+        &sequence_commands_length
     );
     if(error != AD5940ERR_OK) return AD5940ERR_PARA;
+    sequence_address += sequence_commands_length;
 
     error = _write_DAC_sequence_commands(
         sequence_address,
         &sequence_commands_length,
-        parameters
+        parameters,
+        potential_cal_factor,
+        potential_cal_bias
     );
     if(error != AD5940ERR_OK) return AD5940ERR_PARA;
     sequence_address += sequence_commands_length;
@@ -204,27 +218,22 @@ static AD5940Err _start_wakeup_timer_sequence(
         parameters->scan_rate
     );
 
-    #define SAMPLE_DELAY 0.001
-
-    SEQInfo_Type *ADC_seq_info;
-    AD5940_ELECTROCHEMICAL_UTILITY_get_ADC_seq_info(
-        &ADC_seq_info
-    );
+    #define SAMPLE_DELAY 0.0005
 
     /* Configure Wakeup Timer*/
 	WUPTCfg_Type wupt_cfg;
 	wupt_cfg.WuptEn = bTRUE;
 	wupt_cfg.WuptEndSeq = WUPTENDSEQ_D;
 	wupt_cfg.WuptOrder[0] = DAC_STEP_SEQID;
-	wupt_cfg.WuptOrder[1] = ADC_seq_info->SeqId;
+	wupt_cfg.WuptOrder[1] = ADC_SEQID;
 	wupt_cfg.WuptOrder[2] = DAC_PULSE_SEQID;
-	wupt_cfg.WuptOrder[3] = ADC_seq_info->SeqId;
-	wupt_cfg.SeqxSleepTime[ADC_seq_info->SeqId] = 1;        // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
-	wupt_cfg.SeqxWakeupTime[ADC_seq_info->SeqId] = (uint32_t)(LFOSCClkFreq * SAMPLE_DELAY) - 1;
-	wupt_cfg.SeqxSleepTime[DAC_STEP_SEQID] = 1;        // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
-	wupt_cfg.SeqxWakeupTime[DAC_STEP_SEQID] = (uint32_t)(LFOSCClkFreq * (parameters->t_pulse - SAMPLE_DELAY)) - 1;
-	wupt_cfg.SeqxSleepTime[DAC_PULSE_SEQID] = 1;  // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
-	wupt_cfg.SeqxWakeupTime[DAC_PULSE_SEQID] = (uint32_t)(LFOSCClkFreq * (t_interval - parameters->t_pulse - SAMPLE_DELAY)) - 1;
+	wupt_cfg.WuptOrder[3] = ADC_SEQID;
+	wupt_cfg.SeqxSleepTime[ADC_SEQID] = (uint32_t)(LFOSCClkFreq * SAMPLE_DELAY) - 1;
+	wupt_cfg.SeqxWakeupTime[ADC_SEQID] = 1;         // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
+	wupt_cfg.SeqxSleepTime[DAC_STEP_SEQID] = (uint32_t)(LFOSCClkFreq * (t_interval - parameters->t_pulse - SAMPLE_DELAY)) - 1;       
+	wupt_cfg.SeqxWakeupTime[DAC_STEP_SEQID] = 1;    // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
+	wupt_cfg.SeqxSleepTime[DAC_PULSE_SEQID] = (uint32_t)(LFOSCClkFreq * (parameters->t_pulse - SAMPLE_DELAY)) - 1;
+	wupt_cfg.SeqxWakeupTime[DAC_PULSE_SEQID] = 1;   // The minimum value is 1. Do not set it to zero. Set it to 1 will spend 2 32kHz clock.
     AD5940_WUPTCfg(&wupt_cfg);
 
     return AD5940ERR_OK;
@@ -253,19 +262,24 @@ AD5940Err AD5940_ELECTROCHEMICAL_DPV_start(
     case 0:
         error = AD5940_ELECTROCHEMICAL_config_afe_lpdac_lptia(
             config->path.lpdac_to_lptia->afe_ref_cfg,
-            0
+            config->path.lpdac_to_lptia->lpdac_cfg,
+            config->parameters->e_begin
         );
         if(error != AD5940ERR_OK) return error;
 
         error = _write_sequence_commands(
             config->parameters,
-            config->run->clock_cfg,
+            config->path.lpdac_to_lptia->lpdac_cfg->potential_cal_factor,
+            config->path.lpdac_to_lptia->lpdac_cfg->potential_cal_bias,
+            config->run_cfg->FIFOSize,
+            config->run_cfg->SeqMemSize,
+            config->run_cfg->clock_cfg,
             &(config->path.lpdac_to_lptia->dsp_cfg->DftCfg),
             config->path.lpdac_to_lptia->dsp_cfg->ADCFilterCfg.ADCAvgNum,
             config->path.lpdac_to_lptia->dsp_cfg->ADCFilterCfg.ADCSinc2Osr,
             config->path.lpdac_to_lptia->dsp_cfg->ADCFilterCfg.ADCSinc3Osr,
             config->path.lpdac_to_lptia->dsp_cfg->ADCFilterCfg.BpNotch,
-            config->run->DataType
+            config->run_cfg->DataType
         );
         if(error != AD5940ERR_OK) return error;
 
@@ -273,7 +287,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_DPV_start(
             config->path.lpdac_to_lptia->lpdac_cfg,
             config->path.lpdac_to_lptia->lptia_cfg,
             config->path.lpdac_to_lptia->dsp_cfg,
-            config->run->clock_cfg->ADCRate,
+            config->run_cfg->clock_cfg->ADCRate,
             bFALSE
         );
         if(error != AD5940ERR_OK) return error;
@@ -282,19 +296,24 @@ AD5940Err AD5940_ELECTROCHEMICAL_DPV_start(
     case 1:
         error = AD5940_ELECTROCHEMICAL_config_afe_lpdac_hstia(
             config->path.lpdac_to_hstia->afe_ref_cfg,
-            0
+            config->path.lpdac_to_hstia->lpdac_cfg,
+            config->parameters->e_begin
         );
         if(error != AD5940ERR_OK) return error;
 
         error = _write_sequence_commands(
             config->parameters,
-            config->run->clock_cfg,
+            config->path.lpdac_to_hstia->lpdac_cfg->potential_cal_factor,
+            config->path.lpdac_to_hstia->lpdac_cfg->potential_cal_bias,
+            config->run_cfg->FIFOSize,
+            config->run_cfg->SeqMemSize,
+            config->run_cfg->clock_cfg,
             &(config->path.lpdac_to_hstia->dsp_cfg->DftCfg),
             config->path.lpdac_to_hstia->dsp_cfg->ADCFilterCfg.ADCAvgNum,
             config->path.lpdac_to_hstia->dsp_cfg->ADCFilterCfg.ADCSinc2Osr,
             config->path.lpdac_to_hstia->dsp_cfg->ADCFilterCfg.ADCSinc3Osr,
             config->path.lpdac_to_hstia->dsp_cfg->ADCFilterCfg.BpNotch,
-            config->run->DataType
+            config->run_cfg->DataType
         );
         if(error != AD5940ERR_OK) return error;
 
@@ -303,7 +322,7 @@ AD5940Err AD5940_ELECTROCHEMICAL_DPV_start(
             config->path.lpdac_to_hstia->hstia_cfg,
             config->path.lpdac_to_hstia->dsp_cfg,
             config->path.lpdac_to_hstia->electrode_routing,
-            config->run->clock_cfg->ADCRate,
+            config->run_cfg->clock_cfg->ADCRate,
             bFALSE
         );
         if(error != AD5940ERR_OK) return error;
@@ -321,15 +340,15 @@ AD5940Err AD5940_ELECTROCHEMICAL_DPV_start(
     AD5940_INTCClrFlag(AFEINTSRC_ALLINT);
 
     AGPIOCfg_Type agpio_cfg;
-    memcpy(&agpio_cfg, config->run->agpio_cfg, sizeof(AGPIOCfg_Type));
+    memcpy(&agpio_cfg, config->run_cfg->agpio_cfg, sizeof(AGPIOCfg_Type));
     AD5940_set_INTCCfg_by_AGPIOCfg_Type(&agpio_cfg, AFEINTSRC_DATAFIFOTHRESH | AFEINTSRC_ENDSEQ);
     AD5940_AGPIOCfg(&agpio_cfg);
 
     error = _start_wakeup_timer_sequence(
         config->parameters,
-        config->run->FifoSrc,
-        config->run->FifoThresh,
-        config->run->LFOSCClkFreq
+        config->run_cfg->FifoSrc,
+        config->run_cfg->FifoThresh,
+        config->run_cfg->LFOSCClkFreq
     );
     if(error != AD5940ERR_OK) return error;
 

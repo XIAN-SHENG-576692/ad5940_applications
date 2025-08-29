@@ -3,7 +3,9 @@
 #include "ad5940_utils.h"
 
 AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
-    const float potential, 
+    const float potential,
+    const float potential_cal_factor,
+    const float potential_cal_bias,
     uint16_t *const lpdac_dat_6_bits,
     uint16_t *const lpdac_dat_12_bits
 )
@@ -17,8 +19,10 @@ AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
     );
     if(error) return error;
 
+    const float potential_cal = (potential * potential_cal_factor) + potential_cal_bias;
+
     error = AD5940_convert_voltage_to_lpdac_dat_12_bits(
-        (base_voltage - potential),
+        (base_voltage - potential_cal),
         AD5940_LPDAC_ROUND_NEAREST,
         lpdac_dat_12_bits
     );
@@ -28,15 +32,20 @@ AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
 }
 
 AD5940Err AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_bits_by_potential(
-    const float potential, 
+    const float potential,
+    const float potential_cal_factor,
+    const float potential_cal_bias,
     uint32_t *const lpdac_dat_bits
 )
 {
     AD5940Err error;
     uint16_t lpdac_dat_6_bits;
     uint16_t lpdac_dat_12_bits;
+
     error = AD5940_ELECTROCHEMICAL_calculate_lpdac_dat_6_12_bits_by_potential(
         potential,
+        potential_cal_factor,
+        potential_cal_bias,
         &lpdac_dat_6_bits,
         &lpdac_dat_12_bits
     );

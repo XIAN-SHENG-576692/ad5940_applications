@@ -16,6 +16,9 @@ typedef struct
     #if defined(CHIPSEL_M355)
     uint32_t LpAmpSel;
     #endif
+
+    float potential_cal_factor;
+    float potential_cal_bias;
 }
 AD5940_ELECTROCHEMICAL_LPDACfg_Type;
 
@@ -28,6 +31,9 @@ typedef struct
     uint32_t HsDacGain;         /**< Select from  HSDACGAIN_1, HSDACGAIN_0P2 */
     BoolFlag GainCalEn;         /**< Enable Gain calibration */
     BoolFlag OffsetCalEn;       /**< Enable offset calibration */
+
+    float potential_cal_factor;
+    float potential_cal_bias;
 }
 AD5940_ELECTROCHEMICAL_HSDACCfg_Type;
 
